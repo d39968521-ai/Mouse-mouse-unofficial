@@ -7,9 +7,12 @@ modId="${mod_id}"
 version="${version}"
 displayName="${mod_name}"
 logoFile="mouse_logo.png"
-authors="mckafei"
+authors="mckafei, Mouse-mouse-unofficial maintainers"
 description='''
-mouse
+Unofficial community-maintained fork of Mouse-mouse - a multi-instance
+mouse & keyboard input splitter for Minecraft. Original mod by mckafei.
+This fork keeps the mod alive: bug fixes and new versions are published
+from the Mouse-mouse-unofficial GitHub repository.
 '''
 
 [[mixins]]

@@ -1,10 +1,10 @@
 <div align="center">
-  <img src="https://raw.githubusercontent.com/kafei520-CN/Mouse-mouse/main/common/src/main/resources/mouse_logo.png" width="144" alt="Mouse-mouse Logo">
+  <img src="common/src/main/resources/mouse_logo.png" width="144" alt="Mouse-mouse Unofficial Logo">
 
-  <h1>Mouse-mouse</h1>
+  <h1>Mouse-mouse Unofficial</h1>
 
-  <p><strong>Multi-instance mouse &amp; keyboard input splitter for Minecraft</strong></p>
-  <p>Let two players share one PC, each controlling their own Minecraft window with their own devices</p>
+  <p><strong>Community-maintained unofficial fork of <a href="https://github.com/kafei520-CN/Mouse-mouse">Mouse-mouse</a> by mckafei</strong></p>
+  <p>Multi-instance mouse &amp; keyboard input splitter for Minecraft — kept alive, bugs fixed</p>
 
   <p>
     <img alt="Minecraft" src="https://img.shields.io/badge/Minecraft-1.21.1-62B47A?style=for-the-badge">
@@ -16,6 +16,26 @@
 </div>
 
 ---
+
+## Why this repository exists
+
+The original mod ([kafei520-CN/Mouse-mouse](https://github.com/kafei520-CN/Mouse-mouse)) had several
+open bugs that broke the mod for many players. This unofficial fork exists to **keep the mod alive**:
+fixes are merged here, new versions are published in
+[Releases](../../releases), and players who hit these bugs don't have to wait.
+
+This is **not** an official project. All credit for the original mod goes to **mckafei**. The mod is
+licensed under GPL-3.0-only, and this fork is distributed under the same license.
+
+## Fixed in 1.0.3 (compared to original 1.0.2)
+
+| Original issue | Problem | Status |
+| --- | --- | --- |
+| [#2](https://github.com/kafei520-CN/Mouse-mouse/issues/2) | Spontaneous movement/clicks; "ESC loop" that instantly re-opens crafting tables and furnaces | Fixed |
+| [#3](https://github.com/kafei520-CN/Mouse-mouse/issues/3) | Virtual cursor never visible — neither in the main menu nor in inventories | Fixed |
+| [#4](https://github.com/kafei520-CN/Mouse-mouse/issues/4) | Fabric release jar was not remapped and crashed on launch (`NoClassDefFoundError`) | Fixed |
+
+Details in [CHANGELOG.md](CHANGELOG.md).
 
 ## What does this mod do?
 
@@ -38,23 +58,28 @@ When two Minecraft windows are open on the same machine, they compete for the sa
 
 ### Step 1 — Download splitter.exe
 
-Download `splitter.exe` from [GitHub Releases](https://github.com/kafei520-CN/Mouse-mouse/releases/tag/exe) and place it in your Minecraft instance's `mods/` folder:
+Download `splitter.exe` from the [original repository's releases](https://github.com/kafei520-CN/Mouse-mouse/releases/tag/exe)
+(the same file is also bundled in our releases) and place it in your Minecraft instance's `mods/` folder:
 
 ```
 .minecraft/mods/
-├── Mouse-mouse-NeoForge-x.x.x+mc1.21.1.jar   ← mod jar
-└── splitter.exe                                 ← required, download separately
+├── Mouse-mouse-unofficial-NeoForge-1.0.3+mc1.21.1.jar   ← mod jar
+└── splitter.exe                                          ← required, download separately
 ```
 
 > `splitter.exe` is the Raw Input capture process. The mod launches it automatically on startup. If it is missing from `mods/`, the mod will not function.
 
 ### Step 2 — Install the mod
 
-1. Install **NeoForge** or **Fabric** for your Minecraft version
-2. Drop the mod `.jar` into your `mods/` folder
+1. Install **NeoForge** or **Fabric** for Minecraft 1.21.1
+2. Drop the mod `.jar` (from [Releases](../../releases)) into your `mods/` folder
 3. **(Fabric only)** Also install [Fabric API](https://modrinth.com/mod/fabric-api)
 4. Confirm `splitter.exe` is present in `mods/`
 5. Launch the game, then press `Alt + F8` in-game or on a screen to open the device selection UI
+
+> **Note:** keep `mod_id = mouse` unchanged if you want configs and keybinds from the original mod to
+> carry over. Do **not** install the original Mouse-mouse and this fork together — they are the same
+> mod id and will conflict.
 
 ## Usage
 
@@ -86,13 +111,24 @@ Download `splitter.exe` from [GitHub Releases](https://github.com/kafei520-CN/Mo
 | OS | **Windows only** |
 | Local port | `127.0.0.1:19091` (localhost, not exposed externally) |
 
-## Known Limitations
+## Building from source
 
-- Windows clients only — Linux and macOS are not supported
-- Device selection is not persisted; you must re-select after every launch
-- If port `19091` is already in use by another process, the mod will fail to start
-- Some virtual HID devices or touchpads may appear in the device list
-- This is a client-side mod; the server does not need it installed
+```bash
+./gradlew :neoforge:build :fabric:build
+```
+
+The jars land in `build/libs/`:
+
+- `Mouse-mouse-unofficial-NeoForge-<version>+mc1.21.1.jar`
+- `Mouse-mouse-unofficial-Fabric-<version>+mc1.21.1.jar`
+
+Requires Java 21. Releases are built automatically by GitHub Actions on every tag push.
+
+## Contributing
+
+Found a bug? Please [open an issue](../../issues/new/choose) — a crash log
+(`logs/latest.log`) and your Minecraft + loader versions help a lot.
+Pull requests are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## How It Works
 
@@ -112,3 +148,8 @@ On startup, the mod launches `splitter.exe`, which enumerates physical input dev
 ## License
 
 GPL-3.0-only — see [LICENSE](LICENSE) for the full terms.
+
+Original mod: [Mouse-mouse](https://github.com/kafei520-CN/Mouse-mouse) by mckafei.
+This fork carries the same GPL-3.0-only license; source changes made here are published in this repository as required by the license.
+
+<sub>Русская версия: [README.ru.md](README.ru.md)</sub>

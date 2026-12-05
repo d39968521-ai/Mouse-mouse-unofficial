@@ -1,12 +1,18 @@
 package cn.kafei.mouse;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayList;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class InjectedKeyboardState {
     private static final Set<Integer> PRESSED_GLFW_KEYS = ConcurrentHashMap.newKeySet();
+    private static final int[] INJECTED_MOUSE_BUTTONS = {
+        GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_MOUSE_BUTTON_RIGHT, GLFW.GLFW_MOUSE_BUTTON_MIDDLE
+    };
 
     private InjectedKeyboardState() {
     }
@@ -48,6 +54,30 @@ public final class InjectedKeyboardState {
 
     public static void clear() {
         PRESSED_GLFW_KEYS.clear();
+    }
+
+    /**
+     * Releases every injected key and mouse button and clears tracked state.
+     * Called on screen changes, device re-selection and shutdown so that no
+     * injected input ever stays stuck when routing stops.
+     */
+    public static void releaseAllInjected() {
+        for (int key : new ArrayList<>(PRESSED_GLFW_KEYS)) {
+            KeyMapping.set(InputConstants.Type.KEYSYM.getOrCreate(key), false);
+        }
+        PRESSED_GLFW_KEYS.clear();
+        releaseInjectedMouseButtons();
+    }
+
+    /**
+     * Releases the world KeyMappings for all injected mouse buttons.
+     * Used when release events arrive while input is not being accepted
+     * (loading overlay, device menu, isolation disabled), so buttons never stick.
+     */
+    public static void releaseInjectedMouseButtons() {
+        for (int button : INJECTED_MOUSE_BUTTONS) {
+            KeyMapping.set(InputConstants.Type.MOUSE.getOrCreate(button), false);
+        }
     }
 
     private static boolean isModifierPressed(int leftKey, int rightKey) {

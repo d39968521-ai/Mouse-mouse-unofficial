@@ -1,5 +1,7 @@
 package cn.kafei.mouse;
 
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
@@ -11,12 +13,19 @@ public final class KeyboardInjectionService {
     public static void handleKey(int windowsVk, boolean pressed) {
         Minecraft.getInstance().execute(() -> {
             Minecraft mc = Minecraft.getInstance();
-            if (!WindowFocusService.shouldAcceptRoutedInput(mc)) {
-                return;
-            }
             int glfwKey = KeyCodeMapper.windowsVkToGlfw(windowsVk);
             if (glfwKey == GLFW.GLFW_KEY_UNKNOWN) {
                 MousemouseCommon.LOGGER.debug("Ignored unsupported keyboard VK {}", windowsVk);
+                return;
+            }
+            if (!WindowFocusService.shouldAcceptRoutedInput(mc)) {
+                // Input is not accepted right now (loading overlay, exiting world, ...).
+                // Process release events anyway so keys never stay stuck down; only
+                // presses are dropped.
+                if (!pressed) {
+                    InjectedKeyboardState.setKeyPressed(glfwKey, false);
+                    KeyMapping.set(InputConstants.Type.KEYSYM.getOrCreate(glfwKey), false);
+                }
                 return;
             }
 

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Original mod (upstream)
+    url: https://github.com/kafei520-CN/Mouse-mouse/issues
+    about: Bugs that are not specific to this fork's fixes can also be reported upstream

@@ -1,0 +1,66 @@
+name: Bug report
+description: Something does not work — tell us what, and attach your log
+labels: [ bug ]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping keep the mod alive! Before filing, please check existing
+        issues (open and closed) — your bug may already be fixed or reported.
+
+  - type: dropdown
+    id: loader
+    attributes:
+      label: Loader
+      options:
+        - NeoForge
+        - Fabric
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Minecraft version, loader version and mod version (see the Mods list in-game)
+      placeholder: "Minecraft 1.21.1, NeoForge 21.1.86, Mouse-mouse Unofficial 1.0.3"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: instances
+    attributes:
+      label: How many Minecraft instances?
+      options:
+        - One
+        - Two
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect to happen instead? Steps to reproduce are gold.
+      placeholder: |
+        1. Started two instances
+        2. Selected devices via Alt+F8
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log / crash report
+      description: |
+        Attach `logs/latest.log` (drag the file into this field). For crashes also
+        attach `crash-reports/crash-...txt`.
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshots or video
+      description: Optional, but a short recording helps a lot for input/cursor bugs.

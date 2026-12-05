@@ -3,11 +3,17 @@ package cn.kafei.mouse;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import org.joml.Matrix4fStack;
 
 public final class VirtualCursorOverlayRenderer {
     private static final int CROSS_ARM_LENGTH = 4;
     private static final int CROSS_CENTER_GAP = 1;
     private static final int OUTLINE_COLOR = 0xFF000000;
+    // 1.21.1 vanilla removes this model-view z shift at the very end of
+    // GameRenderer.render, before this overlay is drawn on TAIL. The GUI
+    // projection (ortho near=1000, far=21000) clips everything without it,
+    // so the virtual cursor was never visible - in menus or in inventories.
+    private static final float GUI_MODEL_VIEW_Z_OFFSET = -11000.0F;
 
     private VirtualCursorOverlayRenderer() {
     }
@@ -23,6 +29,14 @@ public final class VirtualCursorOverlayRenderer {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableDepthTest();
 
+        // Restore the model-view shift that vanilla already removed, exactly as
+        // vanilla GUI rendering does, so the cursor vertices land inside the
+        // ortho clip volume instead of being clipped away.
+        Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushMatrix();
+        modelViewStack.translation(0.0F, 0.0F, GUI_MODEL_VIEW_Z_OFFSET);
+        RenderSystem.applyModelViewMatrix();
+
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, GuiGraphics.MAX_GUI_Z);
         int cursorX = (int) Math.round(VirtualMouseService.getRenderGuiX(mc, partialTick));
@@ -32,6 +46,10 @@ public final class VirtualCursorOverlayRenderer {
         drawCrosshair(graphics, cursorX, cursorY, tint, 1);
         graphics.flush();
         graphics.pose().popPose();
+
+        modelViewStack.popMatrix();
+        RenderSystem.applyModelViewMatrix();
+        RenderSystem.enableDepthTest();
     }
 
     // 手动画空心准星，避免贴图缩放和资源依赖。

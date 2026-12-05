@@ -3,6 +3,7 @@ package cn.kafei.mouse;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 
@@ -14,6 +15,7 @@ public class MousemouseCommon {
 
     public static KeyMapping CONFIG_KEY;
     private static boolean safetyChordHeld = false;
+    private static Screen lastSeenScreen;
 
     public static void initClient() {
         MinecraftPauseSupport.configure();
@@ -28,6 +30,7 @@ public class MousemouseCommon {
 
     public static void onTickEnd() {
         Minecraft mc = Minecraft.getInstance();
+        releaseStaleInjectedInputOnScreenChange(mc);
         boolean chordDown = consumeSafetyConfigChord();
         WindowFocusService.updateNativeMouseCapture(mc, chordDown);
         VirtualMouseService.refreshForCurrentScreen(mc);
@@ -37,8 +40,21 @@ public class MousemouseCommon {
         safetyChordHeld = chordDown;
     }
 
+    /**
+     * Whenever the open screen changes (any screen opens or closes), release all
+     * injected input. Vanilla calls KeyMapping.releaseAll() in setScreen; without
+     * this reset an injected button pressed in the world would stay held and
+     * instantly re-open containers (the "ESC loop" bug).
+     */
+    private static void releaseStaleInjectedInputOnScreenChange(Minecraft mc) {
+        if (mc != null && mc.screen != lastSeenScreen) {
+            lastSeenScreen = mc.screen;
+            InjectedKeyboardState.releaseAllInjected();
+        }
+    }
+
     public static void onShutdown() {
-        InjectedKeyboardState.clear();
+        InjectedKeyboardState.releaseAllInjected();
         IPCClient.getInstance().disconnect();
         SplitterLauncher.stop();
     }

@@ -7,7 +7,6 @@
     "GameRendererMixin",
     "InputConstantsMixin",
     "KeyboardHandlerMixin",
-    "KeyMappingMixin",
     "MinecraftIsWindowActiveMixin",
     "MouseHandlerAccessor",
     "MouseHandlerMixin"

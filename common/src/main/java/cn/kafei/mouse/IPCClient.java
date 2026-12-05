@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import org.lwjgl.glfw.GLFW;
 
 import java.io.*;
+import java.net.InetSocketAddress;
 import java.net.*;
 import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -45,9 +46,13 @@ public class IPCClient {
         Connection(int deviceId) { this.deviceId = deviceId; }
 
         void run() {
-            for (int i = 0; i < 40 && running; i++) {
+            // Reconnect forever while running: if the splitter is restarted by the
+            // second instance (or crashes), held keys would otherwise never receive
+            // a release until the device is physically re-used.
+            for (int i = 0; i < 400 && running; i++) {
                 try {
-                    socket = new Socket("127.0.0.1", 19091);
+                    socket = new Socket();
+                    socket.connect(new InetSocketAddress("127.0.0.1", 19091), 1000);
                     DataInputStream in = new DataInputStream(socket.getInputStream());
                     PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
 
@@ -62,10 +67,12 @@ public class IPCClient {
                     receiveLoop(in);
                     return;
                 } catch (ConnectException e) {
+                    if (!running) return;
                     try { Thread.sleep(250); } catch (InterruptedException ie) { return; }
                 } catch (IOException e) {
-                    if (running) MousemouseCommon.LOGGER.warn("IPC error device {}: {}", deviceId, e.getMessage());
-                    return;
+                    if (!running) return;
+                    MousemouseCommon.LOGGER.warn("IPC error device {}: {} - reconnecting", deviceId, e.getMessage());
+                    try { Thread.sleep(500); } catch (InterruptedException ie) { return; }
                 }
             }
         }
@@ -125,10 +132,17 @@ public class IPCClient {
     private static void handleMouse(short state, short flags, short rolling, int dx, int dy) {
         Minecraft.getInstance().execute(() -> {
             Minecraft mc = Minecraft.getInstance();
-            if (!WindowFocusService.shouldAcceptRoutedInput(mc)) {
+            InputIsolationService.RoutedInputMode routedInputMode = InputIsolationService.getRoutedInputMode(mc);
+            boolean acceptingInput = routedInputMode.isWorld() || routedInputMode.isScreen();
+            if (!acceptingInput) {
+                // Input is not accepted (loading overlay, exiting world, isolation off).
+                // Release events must still be processed, otherwise injected buttons stay
+                // pressed and the player keeps walking / clicking after control returns.
+                clearWorldMouseButton(GLFW.GLFW_MOUSE_BUTTON_LEFT, (state & 0x0002) != 0);
+                clearWorldMouseButton(GLFW.GLFW_MOUSE_BUTTON_RIGHT, (state & 0x0008) != 0);
+                clearWorldMouseButton(GLFW.GLFW_MOUSE_BUTTON_MIDDLE, (state & 0x0020) != 0);
                 return;
             }
-            InputIsolationService.RoutedInputMode routedInputMode = InputIsolationService.getRoutedInputMode(mc);
             if (routedInputMode.isScreen()) {
                 VirtualMouseService.enqueueRelativeMove(dx, dy);
                 handleVirtualMouseButtons(mc, state);
@@ -157,6 +171,21 @@ public class IPCClient {
             (state & 0x0004) != 0, (state & 0x0008) != 0);
         VirtualMouseService.handleButtonState(mc, GLFW.GLFW_MOUSE_BUTTON_MIDDLE,
             (state & 0x0010) != 0, (state & 0x0020) != 0);
+        // Screen-mode releases must also clear world KeyMappings: a button pressed
+        // in the world and released over a screen would otherwise stay held.
+        releaseWorldMouseButton(GLFW.GLFW_MOUSE_BUTTON_LEFT, (state & 0x0002) != 0);
+        releaseWorldMouseButton(GLFW.GLFW_MOUSE_BUTTON_RIGHT, (state & 0x0008) != 0);
+        releaseWorldMouseButton(GLFW.GLFW_MOUSE_BUTTON_MIDDLE, (state & 0x0020) != 0);
+    }
+
+    private static void releaseWorldMouseButton(int btn, boolean up) {
+        if (up) {
+            KeyMapping.set(InputConstants.Type.MOUSE.getOrCreate(btn), false);
+        }
+    }
+
+    private static void clearWorldMouseButton(int btn, boolean up) {
+        releaseWorldMouseButton(btn, up);
     }
 
     private static void setMouseButton(int btn, boolean down, boolean up) {

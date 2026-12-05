@@ -61,7 +61,7 @@ public class DeviceSelectScreen extends Screen {
             ArrayList<Integer> selectedIds = new ArrayList<>(selected);
             InstanceDeviceSelectionService.setSelectedDeviceIds(selectedIds);
             InputIsolationService.setIsolationEnabled(!selectedIds.isEmpty());
-            InjectedKeyboardState.clear();
+            InjectedKeyboardState.releaseAllInjected();
             VirtualMouseService.reset();
             IPCClient.getInstance().reconnect(selectedIds);
             saveSensitivity();

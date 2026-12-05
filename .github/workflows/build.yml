@@ -1,0 +1,63 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build NeoForge and Fabric jars
+        run: ./gradlew :neoforge:build :fabric:build --stacktrace
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-jars
+          path: |
+            neoforge/build/libs/*.jar
+            fabric/build/libs/*.jar
+            build/libs/*.jar
+
+  release:
+    # Publish jars to GitHub Releases on every v* tag push
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: mod-jars
+          path: dist
+
+      - name: Prepare release files
+        run: |
+          mkdir -p out
+          find dist -name '*.jar' ! -name '*dev-intermediate*' ! -name '*-sources.jar' ! -name '*-javadoc.jar' -exec cp {} out/ \;
+          ls -la out
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: out/*

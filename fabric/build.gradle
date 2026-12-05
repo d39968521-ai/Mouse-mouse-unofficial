@@ -36,8 +36,17 @@ processResources {
     }
 }
 
+// The release jar must be the REMAPPED one (intermediary names). Configuring the
+// plain 'jar' task here would publish Mojang-mapped classes that crash Fabric
+// with NoClassDefFoundError - see issue #4. The unremapped intermediate jar gets
+// a 'dev-intermediate' classifier so the two cannot be confused.
 tasks.named('jar', Jar).configure {
-    archiveFileName = "${mod_name}-Fabric-${mod_version}+mc${minecraft_version}.jar"
+    archiveClassifier = 'dev-intermediate'
+    from('LICENSE')
+}
+
+tasks.named('remapJar', net.fabricmc.loom.task.RemapJarTask).configure {
+    archiveFileName = "${mod_archive_base}-Fabric-${mod_version}+mc${minecraft_version}.jar"
     destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
     from('LICENSE')
 }

@@ -88,7 +88,7 @@ processResources {
 }
 
 tasks.named('jar', Jar).configure {
-    archiveFileName = "${mod_name}-NeoForge-${mod_version}+mc${minecraft_version}.jar"
+    archiveFileName = "${mod_archive_base}-NeoForge-${mod_version}+mc${minecraft_version}.jar"
     destinationDirectory = rootProject.layout.buildDirectory.dir('libs')
     from('LICENSE')
 }
