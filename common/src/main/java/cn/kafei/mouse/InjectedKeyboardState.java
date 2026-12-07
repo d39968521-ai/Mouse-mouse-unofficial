@@ -5,11 +5,16 @@ import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class InjectedKeyboardState {
     private static final Set<Integer> PRESSED_GLFW_KEYS = ConcurrentHashMap.newKeySet();
+    // Timestamps of the last injected press/release per GLFW key. Used by
+    // NativeCharFilter to attribute native CHAR events to the keyboard that is
+    // actually routed to this instance through the splitter IPC.
+    private static final Map<Integer, Long> RECENT_INJECTED = new ConcurrentHashMap<>();
     private static final int[] INJECTED_MOUSE_BUTTONS = {
         GLFW.GLFW_MOUSE_BUTTON_LEFT, GLFW.GLFW_MOUSE_BUTTON_RIGHT, GLFW.GLFW_MOUSE_BUTTON_MIDDLE
     };
@@ -23,6 +28,13 @@ public final class InjectedKeyboardState {
         } else {
             PRESSED_GLFW_KEYS.remove(glfwKey);
         }
+        RECENT_INJECTED.put(glfwKey, System.currentTimeMillis());
+    }
+
+    /** True when the key was injected (pressed or released) within the last {@code windowMs} milliseconds. */
+    public static boolean isRecentlyInjected(int glfwKey, long windowMs) {
+        Long at = RECENT_INJECTED.get(glfwKey);
+        return at != null && System.currentTimeMillis() - at <= windowMs;
     }
 
     public static boolean isKeyPressed(int glfwKey) {
@@ -54,6 +66,7 @@ public final class InjectedKeyboardState {
 
     public static void clear() {
         PRESSED_GLFW_KEYS.clear();
+        RECENT_INJECTED.clear();
     }
 
     /**
@@ -66,6 +79,7 @@ public final class InjectedKeyboardState {
             KeyMapping.set(InputConstants.Type.KEYSYM.getOrCreate(key), false);
         }
         PRESSED_GLFW_KEYS.clear();
+        RECENT_INJECTED.clear();
         releaseInjectedMouseButtons();
     }
 

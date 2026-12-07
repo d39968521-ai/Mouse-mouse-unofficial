@@ -30,7 +30,9 @@ public class MousemouseCommon {
 
     public static void onTickEnd() {
         Minecraft mc = Minecraft.getInstance();
+        NativeCharFilter.tick();
         releaseStaleInjectedInputOnScreenChange(mc);
+        pollConfigKey(mc);
         boolean chordDown = consumeSafetyConfigChord();
         WindowFocusService.updateNativeMouseCapture(mc, chordDown);
         VirtualMouseService.refreshForCurrentScreen(mc);
@@ -38,6 +40,20 @@ public class MousemouseCommon {
             mc.setScreen(new DeviceSelectScreen(mc.screen));
         }
         safetyChordHeld = chordDown;
+    }
+
+    /**
+     * The configurable "open device menu" binding is registered on both loaders
+     * but was never polled, so assigning a key in Controls did nothing. Both
+     * injected (splitter) and native presses end up as KeyMapping clicks.
+     */
+    private static void pollConfigKey(Minecraft mc) {
+        if (CONFIG_KEY == null) return;
+        while (CONFIG_KEY.consumeClick()) {
+            if (mc.screen == null || mc.screen instanceof DeviceSelectScreen) {
+                mc.setScreen(new DeviceSelectScreen(mc.screen));
+            }
+        }
     }
 
     /**
@@ -49,6 +65,7 @@ public class MousemouseCommon {
     private static void releaseStaleInjectedInputOnScreenChange(Minecraft mc) {
         if (mc != null && mc.screen != lastSeenScreen) {
             lastSeenScreen = mc.screen;
+            NativeCharFilter.clearPending();
             InjectedKeyboardState.releaseAllInjected();
         }
     }

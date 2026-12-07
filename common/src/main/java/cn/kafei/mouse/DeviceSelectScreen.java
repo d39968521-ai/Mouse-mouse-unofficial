@@ -37,6 +37,31 @@ public class DeviceSelectScreen extends Screen {
         // 什么都不做，避免双重半透明叠加
     }
 
+    /**
+     * While the device menu is open this window receives the OTHER player's
+     * keyboard natively (the OS delivers focused-window keys to every Raw Input
+     * sink). Vanilla {@link Screen#keyPressed} closes any screen on ESC, so a
+     * stray ESC or inventory press from the isolated keyboard instantly closed
+     * this menu. Keys are only honored when they were injected through the
+     * splitter (i.e. typed on the keyboard bound to this instance); when no
+     * devices are claimed, vanilla behavior is kept.
+     */
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (IPCClient.getInstance().hasConnections()
+                && !InputIsolationService.isInjectedKeyboardEvent()
+                && !InjectedKeyboardState.isKeyPressed(keyCode)) {
+            return true;
+        }
+        if (InjectedKeyboardState.isKeyPressed(keyCode)
+                && minecraft != null
+                && minecraft.options.keyInventory.matches(keyCode, scanCode)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
     @Override
     protected void init() {
         loadSensitivity();
@@ -63,6 +88,7 @@ public class DeviceSelectScreen extends Screen {
             InputIsolationService.setIsolationEnabled(!selectedIds.isEmpty());
             InjectedKeyboardState.releaseAllInjected();
             VirtualMouseService.reset();
+            IPCClient.lastActiveDeviceId = -1;
             IPCClient.getInstance().reconnect(selectedIds);
             saveSensitivity();
             minecraft.setScreen(parent);

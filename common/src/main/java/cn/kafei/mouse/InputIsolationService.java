@@ -7,6 +7,9 @@ import org.lwjgl.glfw.GLFW;
 public final class InputIsolationService {
     private static volatile boolean isolationEnabled;
     private static final ThreadLocal<Boolean> injectedKeyboardEvent = ThreadLocal.withInitial(() -> false);
+    // Marks CHAR events that NativeCharFilter re-delivers after the buffering
+    // decision, so the mixin does not re-filter them.
+    private static final ThreadLocal<Boolean> replayedCharEvent = ThreadLocal.withInitial(() -> false);
 
     private InputIsolationService() {
     }
@@ -29,6 +32,23 @@ public final class InputIsolationService {
 
     public static boolean isInjectedKeyboardEvent() {
         return injectedKeyboardEvent.get();
+    }
+
+    public static void beginReplayedCharEvent() {
+        replayedCharEvent.set(true);
+    }
+
+    public static void endReplayedCharEvent() {
+        replayedCharEvent.set(false);
+    }
+
+    public static boolean isReplayedCharEvent() {
+        return replayedCharEvent.get();
+    }
+
+    /** Public gate used by NativeCharFilter: is the OS-focused window being isolated from native keyboard input. */
+    public static boolean shouldIsolateKeyboard(long windowPointer) {
+        return isIsolationTarget(Minecraft.getInstance(), windowPointer);
     }
 
     // 判断原生 GLFW 键盘事件是否应被屏蔽，避免焦点窗口吃到所有键盘。
