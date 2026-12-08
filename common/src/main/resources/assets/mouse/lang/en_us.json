@@ -1,4 +1,6 @@
 {
+  "key.categories.misc": "Miscellaneous",
+  "key.mouse.config": "Mouse-mouse: Select devices",
   "mouse.configuration.title": "Mouse&mouse Configs",
   "mouse.configuration.section.mouse.common.toml": "Mouse&mouse Configs",
   "mouse.configuration.section.mouse.common.toml.title": "Mouse&mouse Configs",

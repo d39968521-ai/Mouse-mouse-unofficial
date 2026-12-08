@@ -1,4 +1,6 @@
 {
+  "key.categories.misc": "杂项",
+  "key.mouse.config": "Mouse-mouse：选择设备",
   "mouse.configuration.title": "鼠标配置",
   "mouse.configuration.section.mouse.common.toml": "鼠标配置",
   "mouse.configuration.section.mouse.common.toml.title": "鼠标配置",

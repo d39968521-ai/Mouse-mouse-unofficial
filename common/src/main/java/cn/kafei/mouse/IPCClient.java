@@ -12,6 +12,7 @@ import java.util.*;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 public class IPCClient {
+    private static final int PORT = 19091;
     private static final IPCClient INSTANCE = new IPCClient();
     private final List<Connection> connections = new CopyOnWriteArrayList<>();
 
@@ -38,6 +39,11 @@ public class IPCClient {
         connections.clear();
     }
 
+    /** True while at least one device is claimed from the splitter (routed input is configured). */
+    public synchronized boolean hasConnections() {
+        return !connections.isEmpty();
+    }
+
     private static class Connection {
         private final int deviceId;
         private volatile boolean running = true;
@@ -47,12 +53,13 @@ public class IPCClient {
 
         void run() {
             // Reconnect forever while running: if the splitter is restarted by the
-            // second instance (or crashes), held keys would otherwise never receive
-            // a release until the device is physically re-used.
-            for (int i = 0; i < 400 && running; i++) {
+            // second instance (or crashes and is relaunched), held keys would
+            // otherwise never receive a release until the device is re-selected.
+            // (The old 400-attempt cap silently gave up after ~5 minutes.)
+            while (running) {
                 try {
                     socket = new Socket();
-                    socket.connect(new InetSocketAddress("127.0.0.1", 19091), 1000);
+                    socket.connect(new InetSocketAddress("127.0.0.1", PORT), 1000);
                     DataInputStream in = new DataInputStream(socket.getInputStream());
                     PrintWriter out = new PrintWriter(socket.getOutputStream(), true);
 
@@ -72,19 +79,27 @@ public class IPCClient {
                 } catch (IOException e) {
                     if (!running) return;
                     MousemouseCommon.LOGGER.warn("IPC error device {}: {} - reconnecting", deviceId, e.getMessage());
+                    accumulatedScroll = 0.0;
                     try { Thread.sleep(500); } catch (InterruptedException ie) { return; }
                 }
             }
         }
 
         private void receiveLoop(DataInputStream in) throws IOException {
+            // Packet layout (must match splitter.cpp sendKeyboardPacket / sendMousePacket):
+            //   keyboard: 0x01 | u8 vk | u8 state (0x01 = release, bit0) | u8 flags
+            //   mouse:    0x02 | i16 state | i16 flags | i16 wheelDelta | i32 dx | i32 dy  (14 bytes payload)
+            // An unknown packet type must abort the connection: the byte stream has
+            // no length field, so silently skipping an unknown type would desync the
+            // stream forever (stuck keys, phantom clicks). Throwing triggers the
+            // reconnect loop in run().
             while (running) {
                 int type = in.readUnsignedByte();
                 IPCClient.lastActiveDeviceId = deviceId;
                 if (type == 0x01) {
                     int vk = in.readUnsignedByte();
                     int state    = in.readUnsignedByte();
-                    in.readUnsignedByte();
+                    in.readUnsignedByte(); // flags
                     handleKey(vk, (state & 0x01) == 0);
                 } else if (type == 0x02) {
                     short mouseState = readLittleShort(in);
@@ -93,6 +108,9 @@ public class IPCClient {
                     int   dx         = readLittleInt(in);
                     int   dy         = readLittleInt(in);
                     handleMouse(mouseState, flags, rolling, dx, dy);
+                } else {
+                    throw new IOException("Unknown IPC packet type 0x"
+                        + Integer.toHexString(type) + " - reconnecting to resync the stream");
                 }
             }
         }
@@ -157,11 +175,31 @@ public class IPCClient {
             setMouseButton(GLFW.GLFW_MOUSE_BUTTON_RIGHT, (state & 0x0004) != 0, (state & 0x0008) != 0);
             setMouseButton(GLFW.GLFW_MOUSE_BUTTON_MIDDLE, (state & 0x0010) != 0, (state & 0x0020) != 0);
             if (routedInputMode.isWorld() && rolling != 0 && mc.player != null) {
-                int delta = rolling > 0 ? -1 : 1;
-                mc.player.getInventory().selected =
-                    (mc.player.getInventory().selected + delta + 9) % 9;
+                handleHotbarScroll(mc, rolling);
             }
         });
+    }
+
+    // Mirror of vanilla MouseHandler.onScroll -> Inventory.swapPaint: respects
+    // discreteMouseScroll and mouseWheelSensitivity, accumulates partial wheel
+    // deltas and keeps the vanilla direction (wheel up -> previous slot). The
+    // splitter sends raw wheel deltas (+120 per notch, like WHEEL_DELTA).
+    private static double accumulatedScroll;
+
+    private static void handleHotbarScroll(Minecraft mc, short rolling) {
+        double notches = rolling / 120.0;
+        boolean discrete = mc.options.discreteMouseScroll().get();
+        double sensitivity = mc.options.mouseWheelSensitivity().get();
+        double amount = (discrete ? Math.signum(notches) : notches) * sensitivity;
+        if (accumulatedScroll != 0.0 && Math.signum(amount) != Math.signum(accumulatedScroll)) {
+            accumulatedScroll = 0.0;
+        }
+        accumulatedScroll += amount;
+        int steps = (int) accumulatedScroll;
+        if (steps != 0) {
+            accumulatedScroll -= steps;
+            mc.player.getInventory().swapPaint(steps);
+        }
     }
 
     private static void handleVirtualMouseButtons(Minecraft mc, short state) {
